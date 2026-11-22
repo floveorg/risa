@@ -3,7 +3,7 @@
 Un solo Worker (`api.mjs`) enruta:
 
 - **`/api/*`** → endpoints D1 (identidad, actividad, favoritos, búsqueda f1SS,
-  claim, perfil, ingest, webhook de Telegram).
+  perfil, ingest, webhook de Telegram).
 - **todo lo demás** → el Worker de subdominios de siempre (`worker.mjs`):
   `<username>.liberada.net` → `liberada.net/usa/<username>/`, apps conocidas,
   subdominios de infraestructura.
@@ -20,7 +20,7 @@ npx wrangler d1 execute risa-d1 --remote --file=worker/migrations/0001_initial.s
 
 # 3. Secretos (nunca en el repo).
 npx wrangler secret put TG_WEBHOOK_SECRET     # secreto del webhook de Telegram
-npx wrangler secret put CLAIM_SECRET          # firma de tokens de claim (dev)
+npx wrangler secret put CLAIM_SECRET          # Bearer de /api/fav y /api/profile (dev)
 
 # 4. Desplegar.
 npx wrangler deploy
@@ -31,7 +31,8 @@ npx wrangler deploy
 El bucle es automático, sin crear archivos por persona:
 
 1. **Acción disparada**: el autor dice «Sí» a la oferta de subdominio (opt-in
-   del bot) o usa `/entrar` → `claimUsername()` escribe `usernames.json`.
+   del bot) o usa `/usuario` → `claimUsername()` escribe `usernames.json`.
+   El claim token-in-item de la web es local y **no** escribe este fichero.
 2. **Persistencia**: el bot hace commit + push de `usernames.json` (mismo paso
    que publica `risa.json`).
 3. **DNS** (una vez): o bien `*.liberada.net → floveorg.github.io` (comodín en
@@ -43,7 +44,10 @@ El bucle es automático, sin crear archivos por persona:
    (`<user>.liberada.net`) y carga sus risas del feed. No necesita carpeta.
 
 El registro de `usernames.json` es la única fuente: quien está ahí tiene su
-subdominio vivo en cuanto el DNS resuelve.
+subdominio vivo en cuanto el DNS resuelve. El Worker lo cachea **5 minutos**,
+así que un alta nueva puede tardar ese tiempo. El enlace de claim es una
+credencial bearer: no lo reenvíes; no hay revocación salvo republicar el clip
+sin el campo `claim`.
 
 ## Endpoints
 
@@ -54,7 +58,6 @@ subdominio vivo en cuanto el DNS resuelve.
 | `GET /api/activity/:key` | actividad cruzada de un autor | |
 | `GET /api/favs/:key` | favoritos en la nube (feed real) | |
 | `POST /api/fav` | añadir favorito `{key, app, item_id}` | Bearer `CLAIM_SECRET` |
-| `POST /api/claim` | identidad `{username, code}` → token | dev: code = 6 primeros chars de `CLAIM_SECRET` |
 | `POST /api/profile` | editar `{username, name?, bio?, socials?, email?}` | Bearer `CLAIM_SECRET` |
 | `POST /api/ingest` | replica clips → `activity` + `search_fts` | llama el cron/bot |
 | `POST /api/tg` | webhook de Telegram (avisos al instante) | `?secret=` + idempotencia en `updates` |

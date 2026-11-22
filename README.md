@@ -56,7 +56,7 @@ License of published clips: **CC BY-SA 4.0**.
 
 ## 2. Web app
 
-The risa web app (`index.html` + the rishaman demos) lives at the repo root. Its media — the app
+The risa web app (`index.html` + `risa-app.js` + `risa.js` + the rishaman demos) lives at the repo root. `index.html` keeps the markup and styles; `risa-app.js` is the page driver (sections, playlists, author page, page UI); `risa.js` holds the pure helpers shared with the tests. `central/shared/code/` is a vendored copy of the flove shared libs/CSS so the site and the offline zip do not depend on flove.org. Its media — the app
 photos (`media/`, including the logo family under `media/logos`) and the personal
 gallery (`categorias/`) — is synced to Cloudflare R2 under `risa/…` by `bot/sync-media.mjs`
 (.github/workflows/sync-media.yml), and the pages reference those absolute R2 URLs. The app is
@@ -72,7 +72,7 @@ se convierte en tu etiqueta (tag-url `#/u/<key>`) y, con permiso, en tu
 subdominio `<username>.liberada.net`.
 
 Este manual cubre el entorno real: la web (`risa.liberada.net`), el circuito
-Telegram (subir → moderar → publicar) y la miniapp de perfil. Para montar una
+Telegram (subir → moderar → publicar) y el claim de perfil. Para montar una
 réplica desde cero ver las secciones [Arquitectura del repo](#1-arquitectura-del-repo)
 y [Versionado y releases](#4-versionado-y-releases).
 
@@ -96,7 +96,7 @@ En un chat privado con el bot:
 | Comando | Qué hace |
 |---|---|
 | `/start` | Bienvenida con las reglas (1 min · 10 MB · 5/día) |
-| `/entrar` | Abre tu perfil (miniapp) o pide un código para la web |
+| `/entrar` | Abre tu enlace de reclamo o la miniapp para pegar el token |
 | `/mejorar` | Novedades del proyecto |
 | `/usuario <nombre>` | Tu subdominio `<nombre>.liberada.net` |
 | `/name <nombre>` | Tu nombre público |
@@ -120,21 +120,28 @@ En un chat privado con el bot:
 - **✅ Publicar** / **🗑 Borrar** / **✏️ Editar** (propuesta con visto bueno del
   autor). También por palabra en una respuesta: «ok», «sí», «no», «borrar»…
 
-### 3.3 Miniapp de perfil — risa.liberada.net/#/entrar
+### 3.3 Perfil de autor y claim — `#/u/<key>` · `#/entrar`
 
-- Pide un **código de 6 dígitos** con `/entrar` en el bot («Código por el bot»).
-- El código se liga a tu identidad (hash, nunca tu id en claro) y caduca al
-  final del día.
-- Con el código ves tu perfil: nombre público, subdominio y el panel
-  **«Activa tu perfil en <tu>.liberada.net»** (Editar · bio extendida · juega y
-  filtra). El enlace redirige a tus últimas risas en tu nuevo perfil.
-- Editar se aplica desde el bot (`/name`, `/usuario`); el email como vía de
-  recuperación llega pronto.
+- **Página de autor** (`#/u/<key>`): la que se abre desde los enlaces de autor
+  de la playlist. Solo lista las risas publicadas de esa `key`.
+- **Claim** (`#/entrar` · `#/claim/<token>`): el bot envía un enlace privado
+  con un token largo ligado a la `key` del autor y al `id` del clip. El feed
+  publica solo `sha256(token)` en el campo `claim`; la web hashea el token,
+  encuentra el clip, guarda `flove:self` y abre la página de autor. No hay
+  fichero de códigos público ni servidor de claim.
+- **Sin perfiles demo**: se retiraron el dashboard de perfil, los perfiles de
+  ejemplo y las reacciones sembradas de otros feeds. El único perfil que se
+  muestra es la página de autor de un clip real.
+- El token se regenera con `claimTokenOf(key, clipId, CLAIM_SECRET)`; el feed
+  solo lleva `claimHashOf(token)`. El enlace es una credencial bearer: no lo
+  reenvíes y no hay revocación salvo republicar el clip sin `claim`. Editar
+  nombre/subdominio se hace desde el bot (`/name`, `/usuario`).
 
 ### 3.4 Datos y privacidad
 
 - El feed es `risa.json` (repo público): `id · t · name · tags · src · when ·
-  tg · key`. Nunca contiene ids de Telegram en claro.
+  tg · key · claim`. El `claim` es solo `sha256(token)`, nunca el token en
+  claro. Nunca contiene ids de Telegram en claro.
 - El id real queda tras un **hash salado** (`TG_ID_SECRET`); la identidad
   pública es tu nombre/palabra más la `key`.
 - Licencia de cada pieza: **CC BY-SA 4.0** («Enviar = consentir»).
@@ -213,7 +220,7 @@ La regla que hace seguro publicar sin romper nada:
 4. **Actualizar `risaliberada.md`** (estándar): `Versión` = el tag nuevo.
 5. **Push** (quien corta la release): subir rama + tag a GitHub — GitHub Pages
    sirve `risa.liberada.net` y el `risa.json`; el pointer del submodule en el repo
-   fuente de flove se sincroniza aparte (toca solo `updaty-web`/publish si hiciera).
+   fuente de flove se sincroniza aparte (toca solo `updaty`/publish si hiciera).
 
 #### Qué NO es una release
 - Un cambio de v2 en el plan **no** toca este repo ni su versionado.
@@ -308,7 +315,7 @@ se separa en cuatro archivos con responsabilidades claras:
 Migraciones D1 reestructuradas: `0001_schema.sql` (puro esquema) separado de
 los seeds (`worker/seed/dev/`). Los archivos 0001-0006 originales marcados
 SUPERSEDED. `wrangler.toml` con instrucciones de setup. Admin ban anotado
-como pendiente para v2-D1 en `plans/PLAN-V2-D1.md`.
+como pendiente para v2-D1 en Parte C de `../../../development/standards/Backend/Database/risaliberada/plan-v2.md`.
 
 ### [v2.1.0] — 2026-08-19 · hito: Calling libs (rama `v2-central`)
 
@@ -503,13 +510,12 @@ vídeo, deep links y tabs), no una lista plana de audios.
   publicación: «Puedes encontrar todas tus risas juntas en este enlace: …» +
   «Activa gratis: <usuario>.liberada.net (Editar)».
 - **`/usuario <nombre>`** en DM: cambiar el nombre del subdominio.
-- **`/entrar`** en DM y menú web «Entrar»: acceso a la miniapp de perfil
-  (`#/entrar`) con opciones de código (por el bot ahora, por email próximamente).
+- **`/entrar`** en DM y menú web «Entrar»: enlace de reclamo privado o
+  miniapp (`#/entrar`) para pegar el token.
 - **`/mejorar`** en DM y menú web «Mejorar» (modal): novedades — subdominio,
   editar perfil, más apps; «tu perfil redirigirá a tus risas allí».
-- **Miniapp `#/entrar`**: código de 6 dígitos que da el bot (ligado a la key,
-  caduca al final del día) para identificar quién eres y ver tu perfil con tus
-  risas juntas.
+- **Claim `#/entrar` / `#/claim/<token>`**: enlace privado del bot; la web
+  hashea el token y lo compara con el campo `claim` del clip publicado.
 - **Bienvenida del bot** empieza con «Comparte tu risa con todos aquí.»
 - **Título y descripción web** renombrados a «Risa liberada · Respira, escucha,
   disfruta» / «Playlists de risas, cultura y comunidad.» (preview al compartir).
@@ -519,7 +525,7 @@ vídeo, deep links y tabs), no una lista plana de audios.
 - **Presencia estable del bot**: `setMyDescription`/`setMyShortDescription`/
   `setMyCommands` y `setChatDescription` de canal y grupo de moderación — el
   enlace a la miniapp (`#/entrar`) queda fijo en las descripciones.
-- **Miniapp terminada**: tras autenticar con el código, muestra el panel «Activa
+- **Claim terminado**: tras validar el token, muestra el panel «Activa
   tu perfil en <tu>.liberada.net» con (Activar), la nota de redirección a tus
   últimas risas y el acceso a tus risas en risa.liberada.net.
 
@@ -552,12 +558,12 @@ vídeo, deep links y tabs), no una lista plana de audios.
 
 - flove central: authy completo (claim L2→L3, filespace `central/users/<key>/`,
   perfiles de autor), lovy, y Railway + libSQL. Plan:
-  `development/standards/risaliberada/plan-v2.md`
+  `development/standards/Backend/Database/risaliberada/plan-v2.md`
   (D20: risa NO migra a v2 hasta que lovy pruebe estabilidad).
 - **No** se corta en este repo: aquí solo entran fixes de producción.
 
 #### v3 · desarrollo
 
-- Pendiente (ver estándar `development/standards/risaliberada/risaliberada.md`,
+- Pendiente (ver estándar `development/standards/Backend/Database/risaliberada/risaliberada.md`,
   sección «Réplica del sistema»: versiones *Agentes*, *Introducción* y
   *Desarrollo*).

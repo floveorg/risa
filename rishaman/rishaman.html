@@ -9,7 +9,182 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Figtree:ital,wght@0,400;0,500;0,600;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://flove.org/apps/appy/flove.css">
+<style data-flove-inlined="flove.css">
+/* ============================================================
+   flove.css · shared common CSS for flove app launchers
+   ============================================================
+   Sections:
+     1. Theme (dark/light toggle)
+     2. Sound toggle
+     3. Wizy suggestion chips
+     4. Reduced motion
+   ============================================================ */
+
+/* ── 1. Theme (dark/light) ── */
+
+:root {
+  --bg: #ffffff;
+  --ink: #1a1a1a;
+  --mut: #666666;
+  --line: #e0e0e0;
+  --accent: #6b46c1;
+  --accent-hover: #553c9a;
+  --surface: #f8f9fa;
+  --surface-hover: #e9ecef;
+  --shadow: rgba(0,0,0,0.1);
+  --transition: 0.3s ease;
+}
+
+:root.dark {
+  --bg: #0b0b0f;
+  --ink: #e9eaf2;
+  --mut: #a3a7b4;
+  --line: #1e2133;
+  --accent: #9d7fff;
+  --accent-hover: #b794ff;
+  --surface: #11131a;
+  --surface-hover: #1a1d2e;
+  --shadow: rgba(0,0,0,0.3);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  transition: background var(--transition), color var(--transition);
+}
+
+.theme-toggle {
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.2rem;
+  padding: 0.5rem;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all var(--transition);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.theme-toggle:hover {
+  background: var(--surface-hover);
+  transform: scale(1.1);
+}
+
+.theme-toggle:active {
+  transform: scale(0.95);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── 2. Sound toggle ── */
+/* Checkbox-driven: add <input type="checkbox" id="opt-sound" class="ctl">
+   somewhere in the page (hidden). Label it with:
+   <label class="sound-toggle" for="opt-sound">…</label>
+   CSS uses :has() to style the track. JS reads #opt-sound.checked. */
+
+.sound-toggle {
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.1rem;
+  padding: 0.4rem;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all var(--transition);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sound-toggle:hover {
+  background: var(--surface-hover);
+  transform: scale(1.1);
+}
+
+.sound-toggle:active {
+  transform: scale(0.95);
+}
+
+.sound-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Icon swap: show 🔇 when off, 🔊 when on */
+.sound-toggle::before { content: '🔇'; }
+body:has(#opt-sound:checked) .sound-toggle::before { content: '🔊'; }
+
+/* ── 3. Wizy suggestion chips ── */
+/* Rendered by wizy.js — wizy.render(container, summary) */
+
+.wizy-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  padding: 8px 0;
+}
+
+.wizy-chip {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 7px 14px;
+  font: 500 0.82rem/1.3 var(--font-ui, system-ui, sans-serif);
+  cursor: pointer;
+  transition: all var(--transition);
+  text-align: center;
+  max-width: 260px;
+}
+
+.wizy-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent-hover);
+  background: var(--surface-hover);
+  transform: translateY(-1px);
+}
+
+.wizy-chip--on,
+.wizy-chip:active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  transform: scale(0.97);
+}
+
+.wizy-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ── 4. Reduced motion ── */
+
+@media (prefers-reduced-motion: reduce) {
+  body, .theme-toggle, .sound-toggle, .wizy-chip {
+    transition: none !important;
+  }
+  .theme-toggle:hover, .sound-toggle:hover {
+    transform: none;
+  }
+  .wizy-chip:hover {
+    transform: none;
+  }
+}
+</style>
 <style>
 /* ============ TOKENS ============ */
 :root{
@@ -670,6 +845,72 @@ footer p, footer li{font-size:.84rem; line-height:1.7}
 
 })();
 </script>
-<script src="https://flove.org/apps/appy/flove-theme.js"></script>
+<script>
+/* flove-theme.js — shared dark/light theme toggle for app launchers */
+/* Usage: include <script src="flove-theme.js"><\/script> in launcher HTML */
+/* Then add class="theme-toggle" to your toggle button */
+
+(function() {
+  'use strict';
+  
+  const STORAGE_KEY = 'flove-theme';
+  const DARK_CLASS = 'dark';
+  const DARK_MODE = 1;
+  const LIGHT_MODE = 0;
+  
+  // Get stored preference or follow system
+  function getStoredPreference() {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored !== null) {
+      return parseInt(stored, 10);
+    }
+    // Follow system preference
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? DARK_MODE : LIGHT_MODE;
+  }
+  
+  // Apply theme
+  function applyTheme(mode) {
+    if (mode === DARK_MODE) {
+      document.documentElement.classList.add(DARK_CLASS);
+    } else {
+      document.documentElement.classList.remove(DARK_CLASS);
+    }
+  }
+  
+  // Toggle theme
+  function toggleTheme() {
+    const current = document.documentElement.classList.contains(DARK_CLASS) ? DARK_MODE : LIGHT_MODE;
+    const next = current === DARK_MODE ? LIGHT_MODE : DARK_MODE;
+    applyTheme(next);
+    localStorage.setItem(STORAGE_KEY, next.toString());
+  }
+  
+  // Initialize on load
+  function init() {
+    applyTheme(getStoredPreference());
+    
+    // Add click handlers to all theme toggle buttons
+    const toggleButtons = document.querySelectorAll('.theme-toggle');
+    toggleButtons.forEach(button => {
+      button.addEventListener('click', toggleTheme);
+    });
+    
+    // Listen for system preference changes
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (e) => {
+      // Only follow system if no stored preference
+      if (localStorage.getItem(STORAGE_KEY) === null) {
+        applyTheme(e.matches ? DARK_MODE : LIGHT_MODE);
+      }
+    });
+  }
+  
+  // Run when DOM is ready
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
 </body>
 </html>
